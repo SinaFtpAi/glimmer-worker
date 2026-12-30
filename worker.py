@@ -5,6 +5,7 @@ python3 worker.py run [--together 3]       works until no job is waiting
 python3 worker.py list                     every job and how it stands
 python3 worker.py check <file>             is this job sheet complete?
 python3 worker.py verdict <name> good|bad  what you found when you did look at a green one
+python3 worker.py said <name>              its last words: what it changed, what the tests said, what it is unsure about
 python3 worker.py score                    is it worth it? green without help, minutes, bad ones among those you looked at
 
 A job is one file <JOBS>/<name>.md:
@@ -135,6 +136,15 @@ def judge(job, box, out):
             if code != 0: return f'`{cmd}` ended with {code}:\n{text}'
     return prove(job, files, box, out) if job['prove'] or job['prove-outside'] else ''
 
+def last_words(log):
+    """The end of the worker's answer. Its last line says what it is unsure about: read that before anything else."""
+    text = ''
+    for line in log.read_text(errors='replace').splitlines():
+        try: event = json.loads(line)
+        except ValueError: continue
+        if isinstance(event, dict) and event.get('type') == 'text': text = (event.get('part') or {}).get('text', '') or text
+    return text.strip()[-1200:]
+
 def work(job):
     name, folder = job['name'], job['folder']; out = OUT / name; out.mkdir(parents=True, exist_ok=True)
     with guard: lock = folder_locks.setdefault(folder, threading.Lock())
@@ -156,7 +166,7 @@ def work(job):
             (out / f'red-{turn}.txt').write_text(red)
             message = 'The check outside your session is red. Find the cause and fix it; do not change the check.\n\n' + red
         (out / 'change.diff').write_text(git(folder, 'diff'))
-        write(name, state='red' if red else 'green', turns=turn, minutes=round((time.time() - start) / 60, 1), kind=job.get('kind', 'other'), written=tokens, files=sorted(changed(folder)), why=red[:600], folder=folder)
+        write(name, state='red' if red else 'green', turns=turn, minutes=round((time.time() - start) / 60, 1), kind=job.get('kind', 'other'), written=tokens, said=last_words(log), files=sorted(changed(folder)), why=red[:600], folder=folder)
 
 def score():
     """Trust is earned per kind of work: many green at the first try, and none bad among those somebody looked at."""
@@ -171,6 +181,7 @@ def main():
     todo = sys.argv[1:]
     if todo[:1] == ['check'] and len(todo) == 2: read(pathlib.Path(todo[1])); return print('complete')
     if todo == ['score']: return score()
+    if todo[:1] == ['said'] and len(todo) == 2: return print(state(todo[1]).get('said', 'nothing yet'))
     if todo[:1] == ['verdict'] and len(todo) == 3 and todo[2] in ('good', 'bad') and state(todo[1])['state'] == 'green': return write(todo[1], **{**state(todo[1]), 'verdict': todo[2]})
     if todo == ['list']:
         for p in sorted(JOBS.glob('*.md')): s = state(p.stem); print(f'{p.stem:32} {s["state"]:10} {s.get("minutes", "")} {str(s.get("why", ""))[:90]}')

@@ -22,7 +22,7 @@ class Queue(unittest.TestCase):
         subprocess.run([sys.executable, ROOT / 'worker.py', 'run'], env=env, check=True, capture_output=True, text=True, timeout=60)
         return json.loads((self.out / 'one/result.json').read_text())
     def test_right_change_is_green_and_stays(self):
-        r = self.run_job(GOOD); self.assertEqual((r['state'], r['turns'], r['written']), ('green', 1, 5)); self.assertIn('a + b', (self.repo / 'calc.py').read_text())
+        r = self.run_job(GOOD + '; echo \'{"type":"text","part":{"text":"Unsure: nothing"}}\''); self.assertEqual(r['said'], 'Unsure: nothing'); self.assertEqual((r['state'], r['turns'], r['written']), ('green', 1, 5)); self.assertIn('a + b', (self.repo / 'calc.py').read_text())
     def test_empty_test_is_caught(self):
         r = self.run_job(EMPTY); self.assertEqual(r['state'], 'red'); self.assertIn('WITHOUT your change', r['why']); self.assertIn('a + b', (self.repo / 'calc.py').read_text())
     def test_empty_test_is_repaired_in_the_second_turn(self):

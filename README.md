@@ -22,6 +22,8 @@ RTX 4070 Ti SUPER 16 GB, Linux, 31 December 2026. All rows are in `tune/results.
 
 Crash test: five fresh texts of 117K tokens while three other workers kept writing. All 25 hidden facts found, no failed request.
 
+Coding exam: seven real past faults of a private TypeScript and Python project, each decided by a hidden test. **6 of 7 right** with the new setup and the working rules of `worker.py`, 5 of 7 with the old setup and shorter rules. One run each, so read it as "not worse", not as a law. It took 2.5 to 10 minutes per fault.
+
 ### What helped
 
 - **`-ub 64`** instead of 512. With a long context llama.cpp on CUDA loses facts ([issue 35562](https://github.com/ggml-org/llama.cpp/issues/35562)); a small reading step helps. The price: reading at 1,025 instead of 1,503 tokens/s.

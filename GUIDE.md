@@ -17,6 +17,8 @@ A small model writes good code when the job is small and exact. It fails quietly
 
 Trust is earned per kind of work. `worker.py score` counts it. Look closely at the first five green jobs of a kind. If none was bad, look at one in five. If two were bad, make the check stronger or stop giving that kind.
 
+**Read its last line first** (`worker.py said <name>`). It must say what it is unsure about. In our exam it missed two faults with the new working rules, and both times this line named exactly the missing part. That one line costs seconds; the whole diff costs minutes.
+
 ## How to write a job
 
 1. **One goal** that fits in one sentence. A job with six goals took this model an hour; the same work in small pieces took 5 to 13 minutes each.
