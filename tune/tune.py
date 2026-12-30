@@ -26,7 +26,11 @@ ROUNDS = {   # name, what differs from settings.env, what is measured
  'pool-prob': [(f'pool-prob-{n}{x}', dict(SLOTS=n, EXTRA='-kvu' + e), f'crowd {n}') for n, x, e in ((4, '', ' --spec-draft-sampling probabilistic'), (4, '-control', ''), (3, '', ' --spec-draft-sampling probabilistic'))],
  # the setup before the tuning, measured the same way as the winner
  'before': [('before', dict(BUILD='b13368', SPEC='draft-dflash', CTX=65536, SLOTS=1, UB=512, EXTRA=''), 'panel tools'), ('after-one', {}, 'panel tools')],
- 'soak': [('soak', dict(SLOTS=4, EXTRA='-kvu --spec-draft-sampling probabilistic'), 'soak 130000')],
+ # only starts the server and reads the card: what does each saving free? The desktop needs room too
+ 'memory': [(f'memory-{n}', e, '') for n, e in (('base', {}), ('draft-kv-q8', dict(EXTRA='-kvu --spec-draft-sampling probabilistic -ctkd q8_0 -ctvd q8_0')),
+   ('draft-ub32', dict(EXTRA='-kvu --spec-draft-sampling probabilistic --spec-draft-n-ubatch 32')), ('ctx-229k', dict(CTX=229376)), ('ctx-196k', dict(CTX=196608)), ('slots-3', dict(SLOTS=3)))],
+# everything on exactly the settings of settings.env
+ 'final': [('final', {}, 'lookup 120000 crowd 4 panel tools soak 120000')],
 }
 
 NOW = {'SLOTS': 1}

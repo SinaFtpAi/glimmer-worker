@@ -1,7 +1,11 @@
 [Unit]
-Description=Glimmer, the local coding model on 127.0.0.1:8080 (start it for a job, stop it after: it holds the graphics card)
+Description=Local coding model on 127.0.0.1:8080 (holds the graphics card while it runs)
+# the guard may stop it (exit 75): it comes back after a minute, at most five times an hour
+StartLimitIntervalSec=3600
+StartLimitBurst=5
 
 [Service]
-ExecStart=/usr/bin/python3 %h/work/projects/glimmer-worker/serve.py
-Restart=no
+ExecStart=/usr/bin/python3 %h/glimmer-worker/serve.py
+Restart=on-failure
+RestartSec=60
 TimeoutStopSec=30

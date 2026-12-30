@@ -20,7 +20,7 @@ A job is one file <JOBS>/<name>.md:
     the task text
 A red check goes back to the worker with the raw error, at most ROUNDS times. Nothing is committed: <RESULTS>/<name>/change.diff.
 """
-import concurrent.futures as cf, json, os, pathlib, re, shlex, signal, subprocess, sys, threading, time
+import concurrent.futures as cf, json, os, pathlib, re, shlex, signal, subprocess, sys, threading, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import settings
 
@@ -34,7 +34,8 @@ RULES = """
 
 How you work here: read the named places first, and everyone who calls what you change. Keep your reading small.
 Test first, see it fail, then change the code. Make the smallest change that fixes the cause; leave every other line as it is.
-Run the tests of everyone who uses the changed code, not only your own: a test that was green before and is red now means your change is wrong.
+Run your own test file and those of the nearest users of the changed code: at most six files, named one by one, never a whole suite.
+A test that was green before and is red now means your change is wrong.
 No git command that writes, no installs, no change outside the named files, never loosen or skip a test, never write a test that cannot fail.
 If something in this task is wrong or impossible, stop and say so instead of guessing. Before you stop, read the task once more, sentence by sentence.
 End with three lines: what you changed, what the tests said, what you are unsure about."""
@@ -81,6 +82,30 @@ def sh(cmd, cwd, out, limit):
     try: return p.wait(limit)
     except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGTERM); p.wait(); return None
 
+def server_up(wait=0):
+    end = time.time() + wait
+    while S['SERVER']:
+        try: urllib.request.urlopen(S['SERVER'], timeout=5); break
+        except OSError:
+            if time.time() >= end: return False
+            time.sleep(5)
+    return True
+
+def ask(job, box, session, message, log):
+    """One turn of the worker. A turn the server did not live through is no answer of the model: it goes on when the server is back."""
+    code = None
+    for _ in range(3):
+        if not server_up(int(S['SERVER_WAIT_S'])): raise RuntimeError(f"the model server is not there ({S['SERVER']})")
+        with open(log, 'w') as f:
+            code = sh([*box, *shlex.split(S['HARNESS']), *(['--session', session] if session else []), message], job['folder'], f, int(S['WORK_LIMIT_S']))
+        text = log.read_text(errors='replace')
+        lost = not server_up() or '"provider.transport"' in text
+        if session is None:
+            found = re.search(r'"sessionID":\s*"([^"]+)"', text); session = found and found[1]
+        if not lost: break
+        message = 'The connection was lost for a moment. Go on with the task where you stopped.' if session else message
+    return code, session
+
 def run_check(cmd, box, folder, out):
     with open(out / 'check.txt', 'w') as f: code = sh([*box, 'bash', '-c', cmd], folder, f, int(S['CHECK_LIMIT_S']))
     return code, (out / 'check.txt').read_text(errors='replace')[-6000:]
@@ -120,13 +145,11 @@ def work(job):
         for turn in range(1, int(S['ROUNDS']) + 2):
             write(name, state='running', turn=turn, since=time.strftime('%F %T'))
             log = out / f'turn-{turn}.jsonl'
-            with open(log, 'w') as f:
-                code = sh([*box, *shlex.split(S['HARNESS'], comments=False), *(['--session', session] if session else []), message], folder, f, int(S['WORK_LIMIT_S']))
+            code, session = ask(job, box, session, message, log)
             for line in log.read_text(errors='replace').splitlines():
                 try: event = json.loads(line)
                 except ValueError: continue
                 if not isinstance(event, dict): continue
-                session = session or event.get('sessionID')
                 tokens += (event.get('part') or {}).get('tokens', {}).get('output', 0) if event.get('type') == 'step_finish' else 0
             red = judge(job, box, out) if code == 0 else f'the worker ended with {code}'
             if not red: break

@@ -11,13 +11,16 @@ RTX 4070 Ti SUPER 16 GB, Linux, 31 December 2026. All rows are in `tune/results.
 | | Before | After |
 |---|---|---|
 | Workers at once | 1 | 4 in one shared memory pool |
-| Writing, all together | 84 tokens/s | **235 tokens/s** |
-| Writing, one alone | 84 tokens/s | 90 tokens/s (51 without the drafter) |
-| Context | 64K | 256K shared, each worker safe to about 130K |
-| Facts found in a 120K list | 51 of 60 (256K, usual reading step) | **60 of 60** |
-| Card | | 14.9 GB, 72 °C at most |
+| Writing, all together | 83 tokens/s | **229 tokens/s** |
+| Writing, one alone | 83 tokens/s | 89 tokens/s (51 without the drafter) |
+| Writing, one alone after 26K tokens of code | 81 tokens/s | 79 tokens/s |
+| Context | 64K | 224K shared, each worker safe to about 130K |
+| Facts found in a 120K list | did not fit; 51 of 60 with the usual reading step | **60 of 60** |
+| Card | 13.5 GB | 14.5 GB, 74 °C at most |
 
-Crash test: five fresh texts of 127K tokens while three other workers kept writing. All 25 hidden facts found, no failed request.
+"Before" is build b13368 with a 64K context, one worker and a reading step of 512. Both were measured with the same questions. The gain is in several workers and in the memory; one worker alone is hardly faster.
+
+Crash test: five fresh texts of 117K tokens while three other workers kept writing. All 25 hidden facts found, no failed request.
 
 ### What helped
 
@@ -32,6 +35,8 @@ Sampling on the card (`-bs`), higher process priority, longer drafts with a mini
 
 ### What to know
 
+- **Leave room for the desktop.** A pool of 256K also ran, but used 14.8 GB. When the desktop needed a little more, the guard stopped the server in the middle of the work. 224K and `-ctkd q8_0 -ctvd q8_0` leave about 0.5 GB below the guard's limit.
+- Four workers share 224K, so for coding jobs that each read 60K to 100K, run three together (`--together 3`).
 - Above about 130K tokens it starts to forget, also with `-ub 64`: 46 of 60 facts at 240K. `-ub 32` finds 55 and reads at 538 tokens/s.
 - Others report that this model with this drafter can crash llama.cpp on very long texts ([36051](https://github.com/ggml-org/llama.cpp/issues/36051)). It did not happen here, without a vision projector and below 130K. If it happens to you, set `DRAFT=0`.
 
@@ -67,7 +72,7 @@ Copy the provider from `examples/opencode.json` into your OpenCode settings. Its
 | `settings.env` | Every setting, one place |
 | `serve.py` | Starts the server through the guard |
 | `guard.py` | One card job at a time; stops it above 84 °C, 15,000 MB or a full BAR1 window |
-| `worker.py` | The queue: sandbox, check, proof, at most three repairs, score per kind of work |
+| `worker.py` | The queue: sandbox, check, proof, at most three repairs, waits for a lost server, score per kind of work |
 | `GUIDE.md` | How to work with a small model: which jobs, how to write them, when to trust it |
 | `tune/` | The measurements; run them on your own card |
 | `tests/` | Tests of the queue with a fake worker: `python3 -m unittest discover tests` |

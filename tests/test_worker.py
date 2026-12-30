@@ -13,12 +13,12 @@ class Queue(unittest.TestCase):
         (self.repo / 'calc.py').write_text('def add(a, b): return a - b\n'); (self.repo / 'other.py').write_text('x = 1\n')
         for c in (['init', '-q'], ['add', 'calc.py', 'other.py'], ['-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-qm', 'start']):
             subprocess.run(['git', '-C', self.repo, *c], check=True)
-    def run_job(self, first, again='true', prove=True, sheet=None):
+    def run_job(self, first, again='true', prove=True, sheet=None, server=''):
         """The fake worker does `first` in its first turn and `again` after a red check."""
         fake = self.repo.parent / 'fake.sh'
         fake.write_text(f'echo \'{{"type":"step_finish","sessionID":"s1","part":{{"tokens":{{"output":5}}}}}}\'\nif [ "$1" = --session ]; then {again}; else {first}; fi\n')
         (self.jobs / 'one.md').write_text(sheet or f'folder: {self.repo}\ncheck: python3 -B test_calc.py\n' + ('prove: python3 -B test_calc.py\n' if prove else '') + 'may-change: calc.py test_calc.py\n---\nAdd is wrong.\n')
-        env = {**os.environ, 'JOBS': str(self.jobs), 'RESULTS': str(self.out), 'HARNESS': f'bash {fake}', 'WHEN_DONE': '', 'SHOW': str(self.repo.parent.relative_to(pathlib.Path.home())), 'KEEP': ''}
+        env = {**os.environ, 'JOBS': str(self.jobs), 'RESULTS': str(self.out), 'HARNESS': f'bash {fake}', 'WHEN_DONE': '', 'SERVER': server, 'SHOW': str(self.repo.parent.relative_to(pathlib.Path.home())), 'KEEP': ''}
         subprocess.run([sys.executable, ROOT / 'worker.py', 'run'], env=env, check=True, capture_output=True, text=True, timeout=60)
         return json.loads((self.out / 'one/result.json').read_text())
     def test_right_change_is_green_and_stays(self):
@@ -34,6 +34,11 @@ class Queue(unittest.TestCase):
         with tempfile.NamedTemporaryFile(dir=pathlib.Path.home()) as secret:   # visible to the worker = it changes a file it must not
             r = self.run_job(GOOD + f'; touch ../escaped; test -e {secret.name} && echo y >> other.py; true')
         self.assertEqual(r['state'], 'green', r); self.assertFalse((self.repo.parent / 'escaped').exists())
+    def test_lost_connection_is_repeated_and_not_counted(self):
+        r = self.run_job('echo \'{"type":"error","sessionID":"s1","error":{"type":"provider.transport"}}\'', GOOD); self.assertEqual((r['state'], r['turns']), ('green', 1))
+    def test_missing_server_stops_the_job(self):
+        self.addCleanup(os.environ.pop, 'SERVER_WAIT_S', None); os.environ['SERVER_WAIT_S'] = '0'
+        r = self.run_job(GOOD, server='http://127.0.0.1:9/health'); self.assertEqual(r['state'], 'needs you'); self.assertIn('server', r['why'])
     def test_score_counts_per_kind(self):
         self.run_job(GOOD)
         env = {**os.environ, 'RESULTS': str(self.out)}

@@ -43,5 +43,6 @@ Trust is earned per kind of work. `worker.py score` counts it. Look closely at t
 | Reported success while four tests in the next file were red | The queue runs the wider check itself |
 | Wrote a test that compared a value with itself | `prove:` |
 | Pressed ten unrelated places together to keep a file under a length limit | The rules forbid it; the job says "move a part into its own file" |
+| Told to "run the tests of everyone who uses it", it started the whole suite and waited 10 minutes | The rules say: at most six test files, named one by one |
 | Set a value to "nothing" to make the types fit, which would have hidden a wrong one | Name such traps under "what must stay" |
 | Dropped a special case that a test in another file protected | The wider check, and the rule to read every caller first |
