@@ -1,0 +1,7 @@
+[Unit]
+Description=Glimmer, the local coding model on 127.0.0.1:8080 (start it for a job, stop it after: it holds the graphics card)
+
+[Service]
+ExecStart=/usr/bin/python3 %h/work/projects/glimmer-worker/serve.py
+Restart=no
+TimeoutStopSec=30
