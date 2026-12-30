@@ -48,3 +48,4 @@ Trust is earned per kind of work. `worker.py score` counts it. Look closely at t
 | Told to "run the tests of everyone who uses it", it started the whole suite and waited 10 minutes | The rules say: at most six test files, named one by one |
 | Set a value to "nothing" to make the types fit, which would have hidden a wrong one | Name such traps under "what must stay" |
 | Dropped a special case that a test in another file protected | The wider check, and the rule to read every caller first |
+| My browser test took hold of a button that was below the visible screen. To make it pass, it let the page scroll by itself whenever it opened. All checks were green | The rule "never bend the product to please a test". A job that needed repairs is always read in full |

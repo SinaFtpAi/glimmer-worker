@@ -38,6 +38,7 @@ Test first, see it fail, then change the code. Make the smallest change that fix
 Run your own test file and those of the nearest users of the changed code: at most six files, named one by one, never a whole suite.
 A test that was green before and is red now means your change is wrong.
 No git command that writes, no installs, no change outside the named files, never loosen or skip a test, never write a test that cannot fail.
+Never bend the product to please a test: if a test only passes with something a user would not want, the test is wrong. Stop and say so.
 If something in this task is wrong or impossible, stop and say so instead of guessing. Before you stop, read the task once more, sentence by sentence.
 End with three lines: what you changed, what the tests said, what you are unsure about."""
 folder_locks, guard = {}, threading.Lock()
